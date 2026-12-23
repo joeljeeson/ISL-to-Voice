@@ -1,8 +1,10 @@
+
 import tensorflow as tf
 
 # Image settings
 IMG_SIZE = (128, 128)
 BATCH_SIZE = 32
+EPOCHS = 15
 
 # Load training dataset
 train_ds = tf.keras.utils.image_dataset_from_directory(
@@ -15,7 +17,7 @@ train_ds = tf.keras.utils.image_dataset_from_directory(
 # Load validation dataset
 validation_ds = tf.keras.utils.image_dataset_from_directory(
     "Dataset/Validation",
-    image_size=IMG_SIZE,
+    image_size=IMG_SIZE, 
     batch_size=BATCH_SIZE,
     shuffle=False
 )
@@ -31,13 +33,13 @@ test_ds = tf.keras.utils.image_dataset_from_directory(
 # Get class names
 class_names = train_ds.class_names
 
-print("Classes:")
-print(class_names)
+print("Classes:", class_names)
+print("Number of classes:", len(class_names))
 
-print("\nNumber of classes:", len(class_names))
-
-# Create CNN model
+# Build CNN model
 model = tf.keras.Sequential([
+
+    tf.keras.layers.Input(shape=(128, 128, 3)),
 
     tf.keras.layers.Rescaling(1./255),
 
@@ -50,27 +52,47 @@ model = tf.keras.Sequential([
     tf.keras.layers.Conv2D(128, (3, 3), activation="relu"),
     tf.keras.layers.MaxPooling2D(),
 
-    tf.keras.layers.Flatten(),
+    tf.keras.layers.GlobalAveragePooling2D(),
 
     tf.keras.layers.Dense(128, activation="relu"),
+
+    tf.keras.layers.Dropout(0.3),
 
     tf.keras.layers.Dense(26, activation="softmax")
 ])
 
-
-# Compile the model
+# Compile model
 model.compile(
     optimizer="adam",
     loss="sparse_categorical_crossentropy",
     metrics=["accuracy"]
 )
 
-
-# Show model structure
+# Display model structure
 model.summary()
-# Train the model
+
+# Early stopping
+early_stopping = tf.keras.callbacks.EarlyStopping(
+    monitor="val_loss",
+    patience=3,
+    restore_best_weights=True
+)
+
+# Train model
 history = model.fit(
     train_ds,
     validation_data=validation_ds,
-    epochs=15
+    epochs=EPOCHS,
+    callbacks=[early_stopping]
 )
+
+# Evaluate model on testing dataset
+test_loss, test_accuracy = model.evaluate(test_ds)
+
+print("Test Loss:", test_loss)
+print("Test Accuracy:", test_accuracy)
+
+# Save trained model
+model.save("isl_model.keras")
+
+print("Model saved successfully!")
